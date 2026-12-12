@@ -1,0 +1,256 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile owned strictly by the Firebase Auth user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address (PII, owner-only).",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional user display name.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Per-user radar display units, refresh cadence, and map overlay preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "altitudeUnit": {
+          "type": "string",
+          "enum": ["ft", "m"],
+          "maxLength": 4,
+          "description": "Display unit for altitude."
+        },
+        "speedUnit": {
+          "type": "string",
+          "enum": ["kts", "kmh", "mph"],
+          "maxLength": 6,
+          "description": "Display unit for ground speed and airspeed."
+        },
+        "refreshIntervalSec": {
+          "type": "integer",
+          "description": "Auto-refresh interval in seconds (5 to 60)."
+        },
+        "showAirportMarkers": {
+          "type": "boolean",
+          "description": "Whether airport pins render on the radar map."
+        },
+        "showTrackLines": {
+          "type": "boolean",
+          "description": "Whether observed flight track polylines render."
+        },
+        "defaultLat": {
+          "type": "number",
+          "description": "Default map center latitude (-85 to 85)."
+        },
+        "defaultLon": {
+          "type": "number",
+          "description": "Default map center longitude (-180 to 180)."
+        },
+        "defaultZoom": {
+          "type": "number",
+          "description": "Default map zoom level (1 to 18)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when preferences were created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when preferences were updated."
+        }
+      },
+      "required": [
+        "userId",
+        "altitudeUnit",
+        "speedUnit",
+        "refreshIntervalSec",
+        "showAirportMarkers",
+        "showTrackLines",
+        "defaultLat",
+        "defaultLon",
+        "defaultZoom",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedFlight": {
+      "title": "SavedFlight",
+      "description": "User-bookmarked or favorited live aircraft identified by ICAO24 hex address.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "description": "Numeric identifier for UI and API parity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "icao24": {
+          "type": "string",
+          "description": "Lowercase ICAO24 hex transponder identifier.",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[a-f0-9]{4,12}$"
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Observed flight callsign.",
+          "maxLength": 24
+        },
+        "registration": {
+          "type": "string",
+          "description": "Airframe tail registration.",
+          "maxLength": 24
+        },
+        "aircraftType": {
+          "type": "string",
+          "description": "ICAO aircraft type code.",
+          "maxLength": 16
+        },
+        "originIcao": {
+          "type": "string",
+          "description": "Origin airport ICAO code.",
+          "maxLength": 8
+        },
+        "destinationIcao": {
+          "type": "string",
+          "description": "Destination airport ICAO code.",
+          "maxLength": 8
+        },
+        "notes": {
+          "type": "string",
+          "description": "User notes for this aircraft.",
+          "maxLength": 500
+        },
+        "isFavorite": {
+          "type": "boolean",
+          "description": "Whether the flight is starred as a favorite."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the flight was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the saved flight was updated."
+        }
+      },
+      "required": ["id", "userId", "icao24", "isFavorite", "createdAt", "updatedAt"]
+    },
+    "SavedSearch": {
+      "title": "SavedSearch",
+      "description": "User-saved radar search query and filter preset.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "description": "Numeric identifier for UI and API parity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Display label for the saved search.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "query": {
+          "type": "string",
+          "description": "Search query string.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "filtersJson": {
+          "type": "string",
+          "description": "Optional serialized filter preset payload.",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the search was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the search was last modified."
+        }
+      },
+      "required": ["id", "userId", "label", "query", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only user profile documents containing PII (email)."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": {
+        "$ref": "#/entities/UserPreferences"
+      },
+      "description": "User radar preferences document keyed by 'default'."
+    },
+    "/users/{userId}/savedFlights/{flightId}": {
+      "schema": {
+        "$ref": "#/entities/SavedFlight"
+      },
+      "description": "User saved flights keyed by lowercase icao24 address."
+    },
+    "/users/{userId}/savedSearches/{searchId}": {
+      "schema": {
+        "$ref": "#/entities/SavedSearch"
+      },
+      "description": "User saved radar searches and filter presets."
+    }
+  }
+}

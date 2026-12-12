@@ -1,0 +1,318 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny all access unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Master Gate: verify parent user profile exists and belongs to caller
+    function hasUserProfile(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        isOptionalBoundedString(data, 'displayName', 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPreferences(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'altitudeUnit',
+          'speedUnit',
+          'refreshIntervalSec',
+          'showAirportMarkers',
+          'showTrackLines',
+          'defaultLat',
+          'defaultLon',
+          'defaultZoom',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'altitudeUnit',
+          'speedUnit',
+          'refreshIntervalSec',
+          'showAirportMarkers',
+          'showTrackLines',
+          'defaultLat',
+          'defaultLon',
+          'defaultZoom',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.altitudeUnit is string && data.altitudeUnit.size() <= 4 &&
+        data.altitudeUnit in ['ft', 'm'] &&
+        data.speedUnit is string && data.speedUnit.size() <= 6 &&
+        data.speedUnit in ['kts', 'kmh', 'mph'] &&
+        data.refreshIntervalSec is int &&
+        data.refreshIntervalSec >= 5 && data.refreshIntervalSec <= 60 &&
+        data.showAirportMarkers is bool &&
+        data.showTrackLines is bool &&
+        data.defaultLat is number && data.defaultLat >= -85 && data.defaultLat <= 85 &&
+        data.defaultLon is number && data.defaultLon >= -180 && data.defaultLon <= 180 &&
+        data.defaultZoom is number && data.defaultZoom >= 1 && data.defaultZoom <= 18 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedFlight(data, userId, flightId) {
+      return data.keys().hasAll(['id', 'userId', 'icao24', 'isFavorite', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id',
+          'userId',
+          'icao24',
+          'callsign',
+          'registration',
+          'aircraftType',
+          'originIcao',
+          'destinationIcao',
+          'notes',
+          'isFavorite',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is int && data.id > 0 &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.icao24 is string && data.icao24.size() >= 4 && data.icao24.size() <= 12 &&
+        data.icao24.matches('^[a-f0-9]{4,12}$') &&
+        data.icao24 == flightId &&
+        isOptionalBoundedString(data, 'callsign', 24) &&
+        isOptionalBoundedString(data, 'registration', 24) &&
+        isOptionalBoundedString(data, 'aircraftType', 16) &&
+        isOptionalBoundedString(data, 'originIcao', 8) &&
+        isOptionalBoundedString(data, 'destinationIcao', 8) &&
+        isOptionalBoundedString(data, 'notes', 500) &&
+        data.isFavorite is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedSearch(data, userId) {
+      return data.keys().hasAll(['id', 'userId', 'label', 'query', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id',
+          'userId',
+          'label',
+          'query',
+          'filtersJson',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is int && data.id > 0 &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+        data.query is string && data.query.size() >= 1 && data.query.size() <= 80 &&
+        isOptionalBoundedString(data, 'filtersJson', 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      // PII Isolation: Only the owner may get their profile; list is strictly denied.
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          prefId == 'default' &&
+          hasUserProfile(userId);
+        allow list: if false;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          prefId == 'default' &&
+          isValidUserPreferences(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasUserProfile(userId);
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          prefId == 'default' &&
+          isValidUserPreferences(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasUserProfile(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'altitudeUnit',
+            'speedUnit',
+            'refreshIntervalSec',
+            'showAirportMarkers',
+            'showTrackLines',
+            'defaultLat',
+            'defaultLon',
+            'defaultZoom',
+            'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+
+      match /savedFlights/{flightId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(flightId) &&
+          hasUserProfile(userId);
+
+        // Cost-optimized list rule without get()/exists(), enforcing resource.data ownership
+        allow list: if isSignedIn() &&
+          request.auth.uid == userId &&
+          resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(flightId) &&
+          isValidSavedFlight(incoming(), userId, flightId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasUserProfile(userId);
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(flightId) &&
+          isValidSavedFlight(incoming(), userId, flightId) &&
+          incoming().id == existing().id &&
+          incoming().userId == existing().userId &&
+          incoming().icao24 == existing().icao24 &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasUserProfile(userId) &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'callsign',
+              'registration',
+              'aircraftType',
+              'originIcao',
+              'destinationIcao',
+              'notes',
+              'isFavorite',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(flightId) &&
+          hasUserProfile(userId);
+      }
+
+      match /savedSearches/{searchId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(searchId) &&
+          hasUserProfile(userId);
+
+        // Cost-optimized list rule without get()/exists(), enforcing resource.data ownership
+        allow list: if isSignedIn() &&
+          request.auth.uid == userId &&
+          resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(searchId) &&
+          isValidSavedSearch(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasUserProfile(userId);
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(searchId) &&
+          isValidSavedSearch(incoming(), userId) &&
+          incoming().id == existing().id &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasUserProfile(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'label',
+            'query',
+            'filtersJson',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(searchId) &&
+          hasUserProfile(userId);
+      }
+    }
+  }
+}
