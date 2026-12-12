@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { AccountModal } from './components/AccountModal.tsx';
 import { DetailsSidebar } from './components/DetailsSidebar.tsx';
 import { FilterSidebar } from './components/FilterSidebar.tsx';
@@ -613,6 +614,7 @@ export default function App() {
       <AuthProvider>
         <SkyTrackShell />
       </AuthProvider>
+      <SpeedInsights />
     </AppErrorBoundary>
   );
 }

@@ -132,7 +132,7 @@ var AirportService = class {
     for (const url of OURAIRPORTS_CSV_URLS) {
       try {
         const res = await fetch(url, {
-          headers: { "User-Agent": "SkyTrackLive/1.0" },
+          headers: { "User-Agent": "flightradar247/1.0" },
           signal: AbortSignal.timeout(15e3)
         });
         if (!res.ok) continue;
@@ -639,7 +639,7 @@ async function fetchJsonWithTimeout(url, init = {}, timeoutMs = 8e3) {
       signal: controller.signal,
       headers: {
         Accept: "application/json",
-        "User-Agent": "SkyTrackLive/1.0 (+https://skytrack.live)",
+        "User-Agent": "flightradar247/1.0 (+https://flightradar247.vercel.app)",
         ...init.headers || {}
       }
     });
@@ -2487,7 +2487,7 @@ function resolvePublicBaseUrl(req) {
   if (process.env.VERCEL_URL) {
     return `https://${process.env.VERCEL_URL}`;
   }
-  return "http://localhost:3000";
+  return "https://flightradar247.vercel.app";
 }
 app.get("/robots.txt", (req, res) => {
   const baseUrl = resolvePublicBaseUrl(req);
@@ -2580,7 +2580,7 @@ async function startServer() {
   }
   const port = Number(process.env.PORT || 3e3);
   app.listen(port, "0.0.0.0", () => {
-    console.log(`SkyTrack Live server listening on http://0.0.0.0:${port}`);
+    console.log(`flightradar247 server listening on http://0.0.0.0:${port}`);
     airportService.ensureLoaded().catch((err) => {
       console.warn("Initial airport directory load deferred:", err);
     });
